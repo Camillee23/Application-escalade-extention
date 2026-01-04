@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi des voies Grimpabloc85</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Roboto+Slab:wght@700&display=swap" rel="stylesheet">
+<style>
+body{font-family:'Montserrat',sans-serif;background:#f7f9fc;margin:0;padding:18px;color:#222;}
+h1{font-family:'Roboto Slab', serif;text-align:center;color:#2c3e50;margin:0 0 12px;}
+.card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 8px 20px rgba(0,0,0,0.06);margin-bottom:14px;}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+input,select,button{padding:8px;border-radius:8px;border:1px solid #ddd;font-family:'Montserrat',sans-serif;}
+button{background:#3498db;color:#fff;border:0;cursor:pointer;padding:8px 12px;border-radius:8px;}
+button.gray{background:#777;}
+button.toggle{background:#2c3e50;margin-left:6px;}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-family:'Montserrat',sans-serif;}
+th,td{padding:8px;text-align:center;border-bottom:1px solid #eee;font-size:14px;}
+th{background:#3498db;color:#fff;}
+.case{width:22px;height:22px;border-radius:50%;display:inline-block;cursor:pointer;border:2px solid rgba(0,0,0,0.06);transition:0.2s;}
+.fav{cursor:pointer;color:#666;font-size:18px;transition:0.2s;}
+.fav.active{color:gold;}
+.notification{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#3498db;color:#fff;padding:10px 14px;border-radius:10px;display:none;z-index:9999;}
+.small-muted{font-size:12px;color:#666;}
+.filter-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;position:sticky;top:0;background:#f7f9fc;padding:8px;z-index:10;}
+.ranking-section{display:none;margin-bottom:14px;}
+.medal{font-size:18px;}
+.ranking-section table td.medal.gold{color:#FFD700;font-weight:bold;}
+.ranking-section table td.medal.silver{color:#C0C0C0;font-weight:bold;}
+.ranking-section table td.medal.bronze{color:#CD7F32;font-weight:bold;}
+.ranking-section table td.total{font-weight:bold;color:#2c3e50;}
+.progression span{font-size:14px;margin:0 2px;display:inline-block;}
+.progress-bar-container{width:100%;background:#eee;border-radius:10px;height:22px;margin-top:10px;position:relative;}
+.progress-bar-fill{height:100%;border-radius:10px;text-align:center;color:#fff;line-height:22px;background:#3498db;position:absolute;top:0;left:0;}
+@media(max-width:900px){ table,th,td{font-size:13px} }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Suivi des voies Grimpabloc85</h1>
+<div id="notif" class="notification"></div>
+
+<!-- Login -->
+<div id="loginCard" class="card">
+  <div class="row">
+    <div style="flex:1">
+      <input id="email" placeholder="Email">
+      <input id="mdp" placeholder="Mot de passe">
+    </div>
+    <div style="min-width:160px;display:flex;flex-direction:column;gap:8px">
+      <button onclick="login()">Se connecter</button>
+    </div>
+  </div>
+  <p id="loginMsg" class="small-muted"></p>
+</div>
+
+<!-- App -->
+<div id="app" style="display:none">
+  <!-- Admin Panel -->
+<div id="adminPanel" class="card" style="display:none">
+  <h4>Admin : Gérer les voies</h4>
+  <div style="margin-bottom:8px;">
+    <input id="newCotation" placeholder="Cotation">
+    <input id="newCouleur" placeholder="Couleur">
+    <input id="newRelais" type="number" placeholder="Relais">
+    <button onclick="addVoie()">Ajouter voie</button>
+  </div>
+  <div id="adminVoiesList"></div>
+</div>
+
+
+  <!-- Section Progression personnelle -->
+  <div id="progressionSection" class="card">
+    <h4>Progression personnelle</h4>
+    <div id="progressionList"></div>
+  </div>
+
+  <!-- Filtres et options -->
+  <div class="row filter-row">
+    <select id="filterCotation" onchange="renderTable()"><option value="">Toutes cotations</option></select>
+    <select id="filterCouleur" onchange="renderTable()"><option value="">Tous les types</option></select>
+    <select id="filterStatus" onchange="renderTable()">
+      <option value="">Tous statuts</option>
+      <option value="m">Moulinette</option>
+      <option value="t">Tête</option>
+      <option value="a">À vue</option>
+    </select>
+    <button onclick="resetFilters()">Réinitialiser</button>
+    <button class="toggle" onclick="toggleFavoris()">Favoris</button>
+    <button class="toggle" onclick="toggleRanking()">Classement</button>
+    <button id="toggleVisibleBtn" onclick="toggleVisibleClassement()">Afficher/Masquer dans classement</button>
+    <button class="toggle" onclick="openAdminPanel()">Admin</button>
+    <button onclick="logout()">Déconnexion</button>
+  </div>
+
+  <!-- Classement -->
+  <div id="rankingSection" class="ranking-section card">
+    <h4>Classement des membres</h4>
+    <table>
+      <thead><tr><th>Rang</th><th>Nom</th><th>Moulinette</th><th>Tête</th><th>À vue</th><th>Total</th></tr></thead>
+      <tbody id="rankingBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Tableau principal -->
+  <div id="tableView" class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr>
+        <th>N° de relais</th><th>Cotation</th><th>Type</th><th>Moulinette</th><th>Tête</th><th>À vue</th>
+        <th>Favori</th><th>Commentaire</th><th>Date</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+// --- Données ---
+const members=[
+  {id:1,nom:'Alice',email:'alice@email.com',mdp:'123', visibleClassement:true},
+  {id:2,nom:'Bob',email:'bob@email.com',mdp:'456', visibleClassement:true}
+];
+
+const voies = [
+  {id:1,cotation:'4C Jaune',couleur:'Dalle',relais:1},
+  {id:2,cotation:'5C Vert',couleur:'Dalle',relais:1},
+  {id:3,cotation:'6C+ Noir',couleur:'Dalle',relais:1},
+  {id:4,cotation:'4B Rose',couleur:'Dalle',relais:2},
+  {id:5,cotation:'7A Blanc',couleur:'Dalle',relais:2},
+  {id:6,cotation:'4C Violet',couleur:'Dalle',relais:3},
+  {id:7,cotation:'6A+ Bleu',couleur:'Dalle',relais:3},
+  {id:8,cotation:'5A Rouge',couleur:'Dalle',relais:5},
+  {id:9,cotation:'6B+ Violet',couleur:'Dalle',relais:5},
+  {id:10,cotation:'4C Verte',couleur:'Dalle',relais:6},
+  {id:11,cotation:'6A Blanc',couleur:'Dalle',relais:6},
+  {id:12,cotation:'4C Rose',couleur:'Dalle',relais:7},
+  {id:13,cotation:'5C+ Bleu',couleur:'Dalle',relais:7},
+  {id:14,cotation:'5A Jaune',couleur:'Dalle',relais:8},
+  {id:15,cotation:'6C Violet',couleur:'Dalle',relais:8},
+  {id:16,cotation:'5A+ Noir',couleur:'Petit dévers',relais:9},
+  {id:17,cotation:'6B Vert',couleur:'Petit dévers',relais:9},
+  {id:18,cotation:'5A Orange',couleur:'Petit dévers',relais:10},
+  {id:19,cotation:'5B+ Blanc',couleur:'Petit dévers',relais:10},
+  {id:20,cotation:'5B Rose',couleur:'Petit dévers',relais:11},
+  {id:21,cotation:'7A Jaune',couleur:'Petit dévers',relais:11},
+  {id:22,cotation:'5C+ Rouge',couleur:'Petit dévers',relais:12},
+  {id:23,cotation:'7B+  Bleu',couleur:'Petit dévers',relais:12},
+  {id:24,cotation:'5B+ Vert',couleur:'Petit dévers',relais:13},
+  {id:25,cotation:'7B Rose',couleur:'Dévers',relais:13},
+  {id:26,cotation:'6A Violet',couleur:'Dévers',relais:14},
+  {id:27,cotation:'6C+ Noir',couleur:'Dévers',relais:14},
+  {id:28,cotation:'5C Orange',couleur:'Dévers',relais:15},
+  {id:29,cotation:'7A Vert',couleur:'Dévers',relais:15},
+  {id:30,cotation:'6A Jaune',couleur:'Dévers',relais:16},
+  {id:31,cotation:'8A Rouge',couleur:'Dévers',relais:16},
+  {id:32,cotation:'5C Vert',couleur:'Dévers',relais:17},
+  {id:33,cotation:'6A+ Violet',couleur:'Dévers',relais:17},
+  {id:34,cotation:'6C Rose',couleur:'Dévers',relais:18},
+  {id:35,cotation:'7B+ Jaune',couleur:'Dévers',relais:18},
+  {id:36,cotation:'7A Blanc',couleur:'Dévers',relais:19},
+  {id:37,cotation:'8A+ Noir',couleur:'Dévers',relais:19},
+  {id:38,cotation:'6B+ Rouge',couleur:'Dévers',relais:20},
+  {id:39,cotation:'7C+ Vert',couleur:'Dévers',relais:20},
+  {id:40,cotation:'5C Rose',couleur:'Dévers',relais:21},
+  {id:41,cotation:'7B Bleu',couleur:'Dévers',relais:21},
+  {id:42,cotation:'6C+ Vert',couleur:'Dévers',relais:22},
+  {id:43,cotation:'7C+ Jaune',couleur:'Dévers',relais:22},
+  {id:44,cotation:'6A Orange',couleur:'Dévers',relais:23},
+  {id:45,cotation:'7B Violet',couleur:'Dévers',relais:23},
+  {id:46,cotation:'6B Noir',couleur:'Dévers',relais:24},
+  {id:47,cotation:'7A Rose',couleur:'Dévers',relais:24},
+  {id:48,cotation:'5B+ Vert',couleur:'Dévers',relais:25},
+  {id:49,cotation:'7A+ Rouge',couleur:'Dévers',relais:25},
+  {id:50,cotation:'6A Vert',couleur:'Dévers',relais:26},
+  {id:51,cotation:'6B+ Rose',couleur:'Petit dévers',relais:26},
+  {id:52,cotation:'5C Blanc',couleur:'Dalle',relais:27},
+  {id:53,cotation:'7C Bleu',couleur:'Dalle',relais:27},
+  {id:54,cotation:'5C Orange',couleur:'Dalle',relais:29},
+  {id:55,cotation:'6B Violet',couleur:'Dalle',relais:29},
+  {id:56,cotation:'5B Vert',couleur:'Dalle',relais:30},
+  {id:57,cotation:'6C+ Rouge',couleur:'Dalle',relais:30},
+  {id:58,cotation:'6B Jaune',couleur:'Dalle',relais:31}
+];
+
+// Initialisation des états des voies par membre
+let real = members.map(m => ({
+  membreId: m.id,
+  voies: voies.map(v => ({
+    id: v.id,
+    state: {m:false, t:false, a:false},
+    favori: false,
+    comment: '',
+    history: {m:[], t:[], a:[]},
+    date: ''
+  }))
+}));
+
+let currentUser = null;
+let showOnlyFavoris = false;
+
+const colorM = '#f1c40f', colorT = '#7bed9f', colorA = '#2ecc71', gray = '#d6d6d6';
+
+// --- Fonctions de login/logout ---
+function login(){
+  const email = document.getElementById('email').value.trim();
+  const mdp = document.getElementById('mdp').value.trim();
+  const u = members.find(m => m.email === email && m.mdp === mdp);
+  if(!u){ alert('Identifiants incorrects'); return; }
+  currentUser = u;
+  document.getElementById('loginCard').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  initFilters();
+  renderTable();
+  renderRanking();
+  renderProgressionBar();
+  updateToggleVisibleBtn();
+}
+
+function logout(){
+  currentUser = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('loginCard').style.display = 'block';
+}
+
+// --- Filtrage et favoris ---
+function resetFilters(){ 
+  document.getElementById('filterCotation').value='';
+  document.getElementById('filterCouleur').value='';
+  document.getElementById('filterStatus').value='';
+  showOnlyFavoris=false;
+  renderTable(); 
+  renderRanking(); 
+  renderProgressionBar();
+}
+function toggleFavoris(){ showOnlyFavoris = !showOnlyFavoris; renderTable(); }
+function toggleRanking(){ const r = document.getElementById('rankingSection'); r.style.display = r.style.display==='none'?'block':'none'; }
+
+// --- Apparition dans classement ---
+function toggleVisibleClassement(){
+  if(!currentUser) return;
+  currentUser.visibleClassement = !currentUser.visibleClassement;
+  updateToggleVisibleBtn();
+  renderRanking();
+}
+
+function updateToggleVisibleBtn(){
+  const btn = document.getElementById('toggleVisibleBtn');
+  btn.innerText = currentUser.visibleClassement ? 'Masquer dans classement' : 'Afficher dans classement';
+}
+
+// --- Helpers ---
+function getEntry(uid){ return real.find(r => r.membreId === uid); }
+function initFilters(){
+  const cotationSet = [...new Set(voies.map(v=>v.cotation.split(' ')[0]))].sort(); // ← juste la cote
+  const fCot = document.getElementById('filterCotation');
+  cotationSet.forEach(c=>{
+    let o=document.createElement('option');
+    o.value=c;
+    o.innerText=c;
+    fCot.appendChild(o);
+  });
+
+  const couleurSet = [...new Set(voies.map(v=>v.couleur))];
+  const fCou = document.getElementById('filterCouleur');
+  couleurSet.forEach(c=>{
+    let o=document.createElement('option');
+    o.value=c;
+    o.innerText=c;
+    fCou.appendChild(o);
+  });
+}
+
+function renderTable(){
+  const tbody=document.getElementById('tbody'); 
+  tbody.innerHTML='';
+  const entry=getEntry(currentUser.id);
+  const filtC=document.getElementById('filterCotation').value;
+  const filtCol=document.getElementById('filterCouleur').value;
+  const filtS=document.getElementById('filterStatus').value;
+
+  entry.voies.forEach(vEntry=>{
+    const v = voies.find(x=>x.id===vEntry.id);
+    const coteOnly = v.cotation.split(' ')[0]; // ← juste la cote
+
+    if(filtC && coteOnly !== filtC) return; // ← comparer seulement la cote
+    if(filtCol && v.couleur !== filtCol) return;
+
+    if(filtS){
+      if(filtS==='m' && !vEntry.state.m) return;
+      if(filtS==='t' && !vEntry.state.t) return;
+      if(filtS==='a' && !vEntry.state.a) return;
+    }
+
+    if(showOnlyFavoris && !vEntry.favori) return;
+
+    // … reste du code inchangé pour afficher la ligne
+  });
+}
+
+// --- Tableaux ---
+function renderTable(){
+  const tbody = document.getElementById('tbody'); 
+  tbody.innerHTML = '';
+  const entry = getEntry(currentUser.id);
+  const filtC = document.getElementById('filterCotation').value;
+  const filtCol = document.getElementById('filterCouleur').value;
+  const filtS = document.getElementById('filterStatus').value;
+
+  entry.voies.forEach(vEntry => {
+    const v = voies.find(x => x.id === vEntry.id);
+    const coteOnly = v.cotation.split(' ')[0]; // ← juste la cote pour filtrer
+
+    if(filtC && coteOnly !== filtC) return; // ← comparer seulement la cote
+    if(filtCol && v.couleur !== filtCol) return;
+
+    if(filtS){
+      if(filtS==='m' && !vEntry.state.m) return;
+      if(filtS==='t' && !vEntry.state.t) return;
+      if(filtS==='a' && !vEntry.state.a) return;
+    }
+
+    if(showOnlyFavoris && !vEntry.favori) return;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${v.relais}</td>
+      <td>${v.cotation}</td>
+      <td>${v.couleur}</td>
+      <td><div id="m-${v.id}" class="case"></div></td>
+      <td><div id="t-${v.id}" class="case"></div></td>
+      <td><div id="a-${v.id}" class="case"></div></td>
+      <td><span id="f-${v.id}" class="fav">&#9733;</span></td>
+      <td><input id="com-${v.id}" type="text" value="${vEntry.comment||''}"></td>
+      <td id="date-${v.id}">${vEntry.date||''}</td>
+      <td id="progress-${v.id}" class="progression"></td>
+    `;
+    tbody.appendChild(tr);
+
+    const elM = document.getElementById('m-'+v.id);
+    const elT = document.getElementById('t-'+v.id);
+    const elA = document.getElementById('a-'+v.id);
+    const favEl = document.getElementById('f-'+v.id);
+    const comEl = document.getElementById('com-'+v.id);
+    const dateEl = document.getElementById('date-'+v.id);
+
+    function applyColors(){ 
+      elM.style.background=vEntry.state.m?colorM:gray; 
+      elT.style.background=vEntry.state.t?colorT:gray; 
+      elA.style.background=vEntry.state.a?colorA:gray; 
+    }
+    applyColors();
+
+    function updateDate(){ 
+      vEntry.date='';
+      if(vEntry.state.m||vEntry.state.t||vEntry.state.a){
+        const d=new Date(); 
+        vEntry.date=d.toLocaleDateString(); 
+      }
+      dateEl.innerText=vEntry.date; 
+    }
+
+    elM.onclick=()=>{ vEntry.state.m=!vEntry.state.m; applyColors(); updateDate(); renderRanking(); renderProgressionBar(); renderProgression(); };
+    elT.onclick=()=>{ vEntry.state.t=!vEntry.state.t; if(vEntry.state.t)vEntry.state.m=true; applyColors(); updateDate(); renderRanking(); renderProgressionBar(); renderProgression(); };
+    elA.onclick=()=>{ vEntry.state.a=!vEntry.state.a; if(vEntry.state.a){vEntry.state.t=true;vEntry.state.m=true;} applyColors(); updateDate(); renderRanking(); renderProgressionBar(); renderProgression(); };
+
+    favEl.classList.toggle('active', !!vEntry.favori);
+    favEl.onclick=()=>{ vEntry.favori=!vEntry.favori; renderTable(); renderRanking(); renderProgressionBar(); renderProgression(); };
+
+    comEl.oninput=(e)=>{ vEntry.comment=e.target.value; };
+  });
+
+  renderProgression();
+}
+
+
+// --- Classement ---
+function renderRanking(){
+  const tbody = document.getElementById('rankingBody'); tbody.innerHTML='';
+  const ranking = members
+    .filter(m => m.visibleClassement)
+    .map(m=>{
+      const entry=getEntry(m.id);
+      const mCount=entry.voies.filter(v=>v.state.m).length;
+      const tCount=entry.voies.filter(v=>v.state.t).length;
+      const aCount=entry.voies.filter(v=>v.state.a).length;
+      const total = mCount + tCount + aCount;
+      return {nom:m.nom,m:mCount,t:tCount,a:aCount,total};
+    }).sort((a,b)=>b.total-a.total);
+
+  ranking.forEach((r,i)=>{
+    let medal='', cls='';
+    if(i===0){ medal='🥇'; cls='gold'; }
+    else if(i===1){ medal='🥈'; cls='silver'; }
+    else if(i===2){ medal='🥉'; cls='bronze'; }
+    const tr = document.createElement('tr');
+    tr.innerHTML=`<td class="medal ${cls}">${medal || (i+1)}</td>
+                  <td>${r.nom}</td>
+                  <td>${r.m}</td>
+                  <td>${r.t}</td>
+                  <td>${r.a}</td>
+                  <td class="total">${r.total}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// --- Progression ---
+function renderProgression(){
+  voies.forEach(v=>{
+    const td=document.getElementById(`progress-${v.id}`);
+    if(!td) return;
+    td.innerHTML='';
+    real.forEach(r=>{
+      const entry = r.voies.find(vo=>vo.id===v.id);
+      const memberName = members.find(m=>m.id===r.membreId).nom;
+      if(entry.state.m) td.innerHTML += `<span title="${memberName} (M)" style="color:${colorM}">●</span>`;
+      if(entry.state.t) td.innerHTML += `<span title="${memberName} (T)" style="color:${colorT}">●</span>`;
+      if(entry.state.a) td.innerHTML += `<span title="${memberName} (A)" style="color:${colorA}">●</span>`;
+    });
+  });
+}
+
+function renderProgressionBar(){
+  const container=document.getElementById('progressionList');
+  container.innerHTML='';
+  const entry=getEntry(currentUser.id);
+  const totalVoies=entry.voies.length;
+  if(totalVoies===0) return;
+
+  const nbM=entry.voies.filter(v=>v.state.m).length;
+  const nbT=entry.voies.filter(v=>v.state.t).length;
+  const nbA=entry.voies.filter(v=>v.state.a).length;
+
+  const widthM=(nbM/totalVoies)*100;
+  const widthT=(nbT/totalVoies)*100;
+  const widthA=(nbA/totalVoies)*100;
+
+  const progressBarContainer=document.createElement('div');
+  progressBarContainer.className='progress-bar-container';
+  progressBarContainer.innerHTML=`
+    <div style="width:${widthM}%;background:${colorM};height:100%;border-radius:10px;position:absolute;left:0;top:0;"></div>
+    <div style="width:${widthT}%;background:${colorT};height:100%;border-radius:10px;position:absolute;left:0;top:0;"></div>
+    <div style="width:${widthA}%;background:${colorA};height:100%;border-radius:10px;position:absolute;left:0;top:0;"></div>
+    <div style="position:absolute;left:0;top:0;width:100%;height:100%;text-align:center;line-height:22px;color:#000;font-weight:bold;">
+      ${Math.round(((nbM+nbT+nbA)/totalVoies)*100)}%
+    </div>
+  `;
+  container.appendChild(progressBarContainer);
+}
+
+// -------------------- Admin --------------------
+function openAdminPanel(){
+  const panel=document.getElementById('adminPanel');
+  panel.style.display=panel.style.display==='none'?'block':'none';
+  renderAdminVoies();
+}
+
+function renderAdminVoies(){
+  const container=document.getElementById('adminVoiesList');
+  container.innerHTML='';
+  voies.forEach(v=>{
+    const div=document.createElement('div');
+    div.style.display='flex';
+    div.style.alignItems='center';
+    div.style.marginBottom='4px';
+    div.innerHTML=`
+      <input id="cotation-${v.id}" value="${v.cotation}" style="flex:1;margin-right:4px">
+      <input id="couleur-${v.id}" value="${v.couleur}" style="flex:1;margin-right:4px">
+      <input id="relais-${v.id}" type="number" value="${v.relais}" style="width:60px;margin-right:4px">
+      <button onclick="saveVoie(${v.id})" style="background:#2ecc71;color:#fff;border:none;padding:4px 8px;border-radius:4px;margin-right:4px;">Modifier</button>
+      <button onclick="deleteVoie(${v.id})" style="background:#e74c3c;color:#fff;border:none;padding:4px 8px;border-radius:4px;">Supprimer</button>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function saveVoie(id){
+  const cot=document.getElementById(`cotation-${id}`).value.trim();
+  const col=document.getElementById(`couleur-${id}`).value.trim();
+  const rel=parseInt(document.getElementById(`relais-${id}`).value.trim());
+  if(!cot || !col || isNaN(rel)){ alert('Remplir tous les champs'); return; }
+
+  const voie=voies.find(v=>v.id===id);
+  if(voie){ voie.cotation=cot; voie.couleur=col; voie.relais=rel; }
+
+  real.forEach(r=>{
+    const vEntry=r.voies.find(v=>v.id===id);
+    if(vEntry)vEntry.relais=rel;
+  });
+
+  renderAdminVoies();
+  initFilters();
+  renderTable();
+  renderRanking();
+  renderProgressionBar();
+}
+
+
+
+function addVoie(){
+  const cot=document.getElementById('newCotation').value.trim();
+  const col=document.getElementById('newCouleur').value.trim();
+  const rel=parseInt(document.getElementById('newRelais').value.trim());
+  if(!cot||!col||isNaN(rel)){ alert('Remplir tous les champs'); return; }
+
+  const newId=voies.length ? Math.max(...voies.map(v=>v.id))+1 : 1;
+  voies.push({id:newId,cotation:cot,couleur:col,relais:rel});
+  real.forEach(r=>{
+    r.voies.push({id:newId,state:{m:false,t:false,a:false},favori:false,comment:'',history:{m:[],t:[],a:[]},date:'',relais:rel});
+  });
+
+  document.getElementById('newCotation').value='';
+  document.getElementById('newCouleur').value='';
+  document.getElementById('newRelais').value='';
+
+  renderAdminVoies();
+  initFilters();
+  renderTable();
+  renderRanking();
+  renderProgressionBar();
+}
+
+</script>
+</body>
+</html>
